@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $q = $pdo->prepare('UPDATE usuarios_proger SET arquivado_em = ? WHERE id = ?'); $q->execute([$agora, $id]);
             } elseif ($acao === 'restaurar') {
-                $q = $pdo->prepare('UPDATE usuarios_proger SET arquivado_em = NULL WHERE id = ?'); $q->execute([$id]);
+                restaurarServidorNaMesa($pdo, $u, inteiroPositivo($_POST['mesa_retorno_id'] ?? null));
             }
         } else throw new RuntimeException('Ação inválida.');
         $pdo->commit(); header('Location: usuarios_proger.php?salvo=1'); exit;
@@ -44,6 +44,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $arquivados = ($_GET['arquivo'] ?? '') === '1';
 $usuarios = $pdo->query('SELECT * FROM usuarios_proger WHERE arquivado_em IS ' . ($arquivados ? 'NOT NULL' : 'NULL') . ' ORDER BY usuario')->fetchAll();
+$mesasRetorno = $pdo->query("SELECT id FROM mesas WHERE status = 'ativo' AND usuario_proger_id IS NULL AND nome = 'Mesa vazia' ORDER BY id")->fetchAll();
+$ultimasMesas = [];
+if ($arquivados) {
+    foreach ($pdo->query('SELECT usuario_proger_id, mesa_id FROM historico_mesas WHERE usuario_proger_id IS NOT NULL ORDER BY data_alteracao DESC, id DESC') as $registro) {
+        $ultimasMesas[(int) $registro['usuario_proger_id']] ??= (int) $registro['mesa_id'];
+    }
+}
 $contagem = $pdo->query('SELECT COUNT(*) AS total, COUNT(CASE WHEN arquivado_em IS NULL THEN 1 END) AS ativos, COUNT(CASE WHEN arquivado_em IS NOT NULL THEN 1 END) AS arquivados FROM usuarios_proger')->fetch();
 require 'header.php';
 ?>
@@ -65,7 +72,18 @@ require 'header.php';
 <?php foreach ($usuarios as $u): ?><tr><td>
 <?php if (!$arquivados): ?><form method="POST" class="d-flex gap-2 proger-edit-form"><?= csrfField() ?><input type="hidden" name="acao" value="editar"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><input aria-label="Usuário do servidor" class="form-control" name="usuario" value="<?= e($u['usuario']) ?>" pattern="[a-zA-Z0-9._-]+" maxlength="255" required><button class="btn btn-outline-primary">Salvar edição</button></form>
 <?php else: ?><?= e($u['usuario']) ?><small class="d-block">Arquivado em <?= e(date('d/m/Y H:i', strtotime($u['arquivado_em']))) ?></small><?php endif; ?>
-</td><td><div class="proger-row-actions"><a class="btn btn-outline-primary" href="pastas.php?usuario_id=<?= (int) $u['id'] ?>">Pastas de acesso</a><a class="btn btn-outline-info" href="historico_proger.php?id=<?= (int) $u['id'] ?>">Histórico</a><form method="POST" <?= !$arquivados ? 'onsubmit="return confirm(\'Arquivar este servidor e desocupar suas mesas? Os históricos serão preservados.\')"' : '' ?>><?= csrfField() ?><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><input type="hidden" name="acao" value="<?= $arquivados ? 'restaurar' : 'arquivar' ?>"><button class="btn btn-outline-<?= $arquivados ? 'success' : 'danger' ?>"><?= $arquivados ? 'Restaurar' : 'Excluir e arquivar' ?></button></form></div></td></tr><?php endforeach; ?>
+</td><td><div class="proger-row-actions"><a class="btn btn-outline-primary" href="pastas.php?usuario_id=<?= (int) $u['id'] ?>">Pastas de acesso</a><a class="btn btn-outline-info" href="historico_proger.php?id=<?= (int) $u['id'] ?>">Histórico</a><form method="POST" <?= !$arquivados ? 'onsubmit="return confirm(\'Arquivar este servidor e desocupar suas mesas? Os históricos serão preservados.\')"' : '' ?>><?= csrfField() ?><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><input type="hidden" name="acao" value="<?= $arquivados ? 'restaurar' : 'arquivar' ?>"><?php if ($arquivados): ?>
+<label class="visually-hidden" for="retorno-<?= (int) $u['id'] ?>">Mesa de retorno de <?= e($u['usuario']) ?></label>
+<select class="form-select mb-2" name="mesa_retorno_id" id="retorno-<?= (int) $u['id'] ?>" required>
+<option value="">Selecione a mesa de retorno</option>
+<?php foreach ($mesasRetorno as $mesaRetorno): $anterior = ($ultimasMesas[(int) $u['id']] ?? null) === (int) $mesaRetorno['id']; ?>
+<option value="<?= (int) $mesaRetorno['id'] ?>" <?= $anterior ? 'selected' : '' ?>>Mesa #<?= (int) $mesaRetorno['id'] ?><?= $anterior ? ' — mesa anterior' : ' — disponível' ?></option>
+<?php endforeach; ?>
+</select>
+<small class="d-block mb-2">A mesa anterior fica selecionada se estiver disponível. Você pode escolher outra mesa vazia.</small>
+<?php if (!$mesasRetorno): ?><small class="d-block text-danger">Não há mesas vazias disponíveis.</small><?php endif; ?>
+<?php endif; ?>
+<button class="btn btn-outline-<?= $arquivados ? 'success' : 'danger' ?>"><?= $arquivados ? 'Restaurar e ocupar mesa' : 'Excluir e arquivar' ?></button></form></div></td></tr><?php endforeach; ?>
 </tbody></table></div>
 </main>
 <?php require 'footer.php'; ?>

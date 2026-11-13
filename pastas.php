@@ -39,6 +39,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 $usuarios=$pdo->query('SELECT id,usuario,arquivado_em FROM usuarios_proger ORDER BY usuario')->fetchAll();
 $pastas=$pdo->query('SELECT p.*,COUNT(v.usuario_id) AS total FROM proger_pastas p LEFT JOIN proger_usuario_pastas v ON v.pasta_id=p.id GROUP BY p.id,p.nome ORDER BY p.nome')->fetchAll();
+$usuariosPorPasta = [];
+$consultaUsuariosPastas = $pdo->query('SELECT v.pasta_id,u.id,u.usuario,u.arquivado_em FROM proger_usuario_pastas v INNER JOIN usuarios_proger u ON u.id=v.usuario_id ORDER BY u.usuario,u.id');
+foreach ($consultaUsuariosPastas as $usuarioPasta) {
+    $usuariosPorPasta[(int) $usuarioPasta['pasta_id']][] = $usuarioPasta;
+}
 $selecionado=null; foreach($usuarios as $u) if((int)$u['id']===$usuarioId) $selecionado=$u;
 $q=$pdo->prepare('SELECT pasta_id FROM proger_usuario_pastas WHERE usuario_id=?'); $q->execute([$usuarioId]);
 $vinculos=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));
@@ -75,6 +80,25 @@ require __DIR__ . '/header.php';
 <?php foreach($pastas as $p): ?><div class="folder-catalog-row pb-3 mb-3">
 <form method="POST" class="d-flex flex-wrap gap-2"><?= csrfField() ?><input type="hidden" name="acao" value="renomear"><input type="hidden" name="pasta_id" value="<?= (int)$p['id'] ?>"><input name="nome" class="form-control" maxlength="255" value="<?= e($p['nome']) ?>" aria-label="Nome da pasta" required><button class="btn btn-outline-primary">Salvar nome</button><span class="align-self-center"><?= (int)$p['total'] ?> usuário(s)</span></form>
 <form method="POST" class="mt-2" onsubmit="return confirm('Excluir esta pasta do cadastro e remover seus vínculos de todos os usuários?')"><?= csrfField() ?><input type="hidden" name="acao" value="excluir"><input type="hidden" name="pasta_id" value="<?= (int)$p['id'] ?>"><button class="btn btn-sm btn-outline-danger">Excluir pasta do cadastro</button></form>
+<details class="folder-users-panel" style="flex:1 1 100%;min-width:0;width:100%">
+    <summary class="text-primary py-2" style="cursor:pointer;font-weight:600">Ver usuários (<?= (int) $p['total'] ?>)</summary>
+    <div class="border rounded p-3 mt-2">
+        <h3 class="h6 text-break">Usuários da pasta: <?= e($p['nome']) ?></h3>
+        <?php $membrosPasta = $usuariosPorPasta[(int) $p['id']] ?? []; ?>
+        <?php if (!$membrosPasta): ?>
+            <p class="text-muted mb-0">Nenhum usuário cadastrado nesta pasta.</p>
+        <?php else: ?>
+            <ul class="list-group">
+                <?php foreach ($membrosPasta as $membroPasta): ?>
+                    <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <span class="text-break"><?= e($membroPasta['usuario']) ?><?php if ($membroPasta['arquivado_em']): ?> <span class="badge bg-secondary">Arquivado</span><?php endif; ?></span>
+                        <a class="btn btn-sm btn-outline-primary" href="pastas.php?usuario_id=<?= (int) $membroPasta['id'] ?>">Ver pastas deste usuário</a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </div>
+</details>
 </div><?php endforeach; ?>
 </div>
 </main><?php require __DIR__ . '/footer.php'; ?>

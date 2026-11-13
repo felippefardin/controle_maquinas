@@ -188,7 +188,7 @@ foreach ($mesas as $mesa):
                 <?php $mesaVazia = strcasecmp(trim((string) $mesa['nome']), 'Mesa vazia') === 0; ?>
                 <span class="<?= $mesaVazia ? 'badge text-bg-warning' : 'status-active' ?>"><span></span> <?= $mesaVazia ? 'Vazia' : 'Ocupada' ?></span>
                 <?php if (!$mesaVazia): ?>
-                <form action="acoes.php?acao=desocupar_mesa" method="POST" class="d-inline-flex align-items-center gap-1 ms-2" onsubmit="return confirm('Confirmar a saída deste servidor e deixar a mesa vazia?')">
+                <form action="acoes.php?acao=desocupar_mesa" method="POST" class="d-inline-flex align-items-center gap-1 ms-2" onsubmit="return confirm('Confirmar a saída deste servidor, arquivar seu cadastro e deixar a mesa vazia?')">
                     <?= csrfField() ?>
                     <input type="hidden" name="id" value="<?= (int) $mesa['id'] ?>">
                     <input type="datetime-local" name="data_saida" class="form-control form-control-sm" value="<?= date('Y-m-d\TH:i') ?>" max="<?= date('Y-m-d\TH:i') ?>" required aria-label="Data e hora da saída" title="Data e hora da saída">
@@ -731,3 +731,35 @@ modalTroca.addEventListener('show.bs.modal', function (event) {
 
 </main>
 <?php include 'footer.php'; ?>
+
+<script>
+(() => {
+    const fields = document.querySelectorAll('input[name="data_saida"][type="datetime-local"]');
+    const serverTime = <?= time() ?> * 1000;
+    const startTime = performance.now();
+    const formatter = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit',
+        day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    });
+    const currentTime = () => {
+        const parts = {};
+        for (const part of formatter.formatToParts(new Date(serverTime + performance.now() - startTime))) {
+            parts[part.type] = part.value;
+        }
+        return parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute;
+    };
+    fields.forEach(field => {
+        let manuallyEdited = false;
+        const update = () => {
+            const now = currentTime();
+            field.max = now;
+            if (!manuallyEdited) field.value = now;
+        };
+        field.addEventListener('input', () => { manuallyEdited = true; });
+        field.form.addEventListener('submit', update, true);
+        update();
+        window.setInterval(update, 1000);
+        window.addEventListener('pageshow', update);
+    });
+})();
+</script>

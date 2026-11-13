@@ -161,6 +161,7 @@ if ($acao == 'desocupar_mesa') {
         if (strcasecmp(trim($mesa['nome']), 'Mesa vazia') === 0) {
             throw new RuntimeException('Esta mesa já está vazia.');
         }
+        arquivarServidorDaMesa($pdo, $mesa, $saida);
         encerrarPeriodoMesa($pdo, $id, $saida);
         iniciarPeriodoMesa($pdo, $id, 'vazia', null, $saida);
         $stmt = $pdo->prepare("UPDATE mesas SET nome = 'Mesa vazia', usuario_proger_id = NULL WHERE id = ?");

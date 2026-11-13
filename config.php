@@ -26,6 +26,8 @@ try {
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
+    // Mantém NOW() e CURRENT_TIMESTAMP no mesmo fuso usado pelo PHP.
+    $pdo->exec("SET time_zone = '-03:00'");
 } catch (PDOException $e) {
     error_log('Falha na conexao com o banco: ' . $e->getMessage());
     http_response_code(500);
@@ -186,7 +188,7 @@ function ipOpcional(mixed $value, string $campo = 'IP'): string {
 
 function buscarMesaAtiva(PDO $pdo, mixed $id, bool $bloquear = false): array {
     $mesaId = inteiroPositivo($id);
-    $sql = "SELECT id, nome FROM mesas WHERE id = ? AND status = 'ativo'" . ($bloquear ? ' FOR UPDATE' : '');
+    $sql = "SELECT id, nome, usuario_proger_id FROM mesas WHERE id = ? AND status = 'ativo'" . ($bloquear ? ' FOR UPDATE' : '');
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$mesaId]);
     $mesa = $stmt->fetch();

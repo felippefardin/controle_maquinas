@@ -49,3 +49,37 @@ function campoProger(array $usuarios, string $sufixo, ?int $atual = null): void 
 </div>
 <?php }
 
+
+
+// Chamadas dentro da transação da ação para preservar cadastro e períodos juntos.
+function arquivarServidorDaMesa(PDO $pdo, array $mesa, string $saida): void {
+    $usuarioId = (int) ($mesa['usuario_proger_id'] ?? 0);
+    if (!$usuarioId) throw new RuntimeException('Vincule esta mesa a um usuário Proger antes de desocupar.');
+    $q = $pdo->prepare('SELECT id FROM usuarios_proger WHERE id = ? FOR UPDATE');
+    $q->execute([$usuarioId]);
+    if (!$q->fetchColumn()) throw new RuntimeException('Servidor não encontrado.');
+    $q = $pdo->prepare("SELECT id FROM mesas WHERE usuario_proger_id = ? AND id <> ? AND status = 'ativo' FOR UPDATE");
+    $q->execute([$usuarioId, $mesa['id']]);
+    if ($q->fetchColumn()) throw new RuntimeException('Este servidor está vinculado a outras mesas. Use Excluir e arquivar em Usuários Proger para desocupar todas.');
+    $q = $pdo->prepare('UPDATE usuarios_proger SET arquivado_em = ? WHERE id = ?');
+    $q->execute([$saida, $usuarioId]);
+}
+
+function restaurarServidorNaMesa(PDO $pdo, array $usuario, int $mesaId): void {
+    if (!$usuario['arquivado_em']) throw new RuntimeException('Este servidor já está ativo.');
+    $q = $pdo->prepare('SELECT id FROM mesas WHERE usuario_proger_id = ? FOR UPDATE');
+    $q->execute([$usuario['id']]);
+    if ($q->fetchColumn()) throw new RuntimeException('Este servidor já possui uma mesa vinculada.');
+    $mesa = buscarMesaAtiva($pdo, $mesaId, true);
+    if (!empty($mesa['usuario_proger_id']) || strcasecmp(trim($mesa['nome']), 'Mesa vazia') !== 0) {
+        throw new RuntimeException('A mesa escolhida não está vazia. Selecione outra mesa disponível.');
+    }
+    $agora = date('Y-m-d H:i:s');
+    encerrarPeriodoMesa($pdo, $mesaId, $agora);
+    iniciarPeriodoMesa($pdo, $mesaId, 'ocupada', $usuario['usuario'], $agora, (int) $usuario['id']);
+    $q = $pdo->prepare('UPDATE usuarios_proger SET arquivado_em = NULL WHERE id = ?');
+    $q->execute([$usuario['id']]);
+    $q = $pdo->prepare('UPDATE mesas SET nome = ?, usuario_proger_id = ? WHERE id = ?');
+    $q->execute([$usuario['usuario'], $usuario['id'], $mesaId]);
+    registrarLog($pdo, $mesaId, "Servidor {$usuario['usuario']} restaurado e retornou à mesa #{$mesaId}. Novo período de ocupação iniciado; históricos anteriores preservados.");
+}

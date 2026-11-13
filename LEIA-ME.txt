@@ -1,28 +1,20 @@
-PACOTE DE MELHORIAS - CONTROLE DE MÁQUINAS
+ATUALIZAÇÃO — ARQUIVAMENTO E RETORNO DE SERVIDORES
 
-Arquivos alterados:
-- index.php
-- acoes.php
-- config.php
-- editar_item.php
+Copie os seis arquivos PHP deste pacote para a pasta do controle_maquinas que você executa no navegador, substituindo os existentes. Guarde antes uma cópia dos arquivos atuais.
+Não é necessário importar SQL. Os registros existentes são preservados.
 
-Como aplicar:
-1. Faça backup dos quatro arquivos de mesmo nome em C:\xampp\htdocs\controle_maquinas.
-2. Copie os quatro arquivos deste pacote para essa pasta, substituindo os existentes.
-3. Acesse o sistema e faça login.
-4. Em um equipamento ativo, clique em "Trocar", escolha um equipamento do mesmo tipo em outra mesa e confirme.
+COMO USAR
+1. Na mesa ocupada, clique em Desocupar e confirme a data de saída.
+2. A mesa fica vazia e o servidor passa para Usuários Proger > Arquivados.
+3. Quando o servidor retornar, abra Arquivados. A mesa anterior estará selecionada se ainda estiver vazia.
+4. Escolha essa mesa ou outra mesa vazia e clique em Restaurar e ocupar mesa.
+5. O sistema reativa o mesmo cadastro e registra um novo período. O histórico anterior permanece disponível.
 
-Melhorias incluídas:
-- troca atômica de equipamentos ativos do mesmo tipo entre duas mesas;
-- bloqueio de troca com equipamento em manutenção;
-- registro da troca no histórico das duas mesas;
-- prevenção de patrimônio/protocolo duplicado ao criar ou editar;
-- correção de consultas que ainda usavam a coluna antiga "identificacao";
-- inclusão do token de segurança nos formulários da tela principal e de edição;
-- validação do identificador na tela de edição.
+Mesas ocupadas não podem ser escolhidas para retorno.
+Se não houver mesa vazia, libere uma mesa antes de restaurar.
+Para cadastros antigos sem eventos de histórico vinculados, escolha a mesa manualmente.
+Se um servidor estiver vinculado a várias mesas, utilize Excluir e arquivar em Usuários Proger para liberar todas.
+O pacote inclui os ajustes anteriores de horários e de consulta de usuários por pasta.
 
-Validação realizada:
-- todos os arquivos PHP do pacote passaram na verificação de sintaxe do PHP.
-
-Observação:
-O pacote foi preparado fora da pasta do XAMPP porque a autorização de gravação na pasta do site ativo não foi concedida nesta tarefa.
+VALIDAÇÃO
+Sintaxe PHP e testes de arquivamento, retorno à mesma mesa, retorno a outra mesa, preservação de histórico e bloqueio de mesa ocupada. Testes realizados em tabelas temporárias, sem alterar os registros do sistema.
