@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/rotinas_proger.php';
 const PROGER_INICIAIS = ['alessandra.nunes', 'andreia.costa', 'angela.domingos', 'ayla.pinto', 'camila.silveira', 'carolina.leite', 'elaine.giacomin', 'gabrielly.silva', 'graziella.monjardim', 'igor.bastos', 'julia.ramos', 'lorena.faria', 'marcelly.assis', 'marta.antunes', 'paula.fazolo', 'proger.geral', 'renata.lucas', 'roberto.moraes', 'victor.vieira', 'wilkerson.santos', 'marcos.siravegna', 'marine.simoes', 'debora.pereira', 'felippe.andreata', 'meiriely.souza', 'chirlei.souza', 'gabriela.ribeiro', 'anap.oliveira', 'pamela.muchilin', 'lorenzo.miranda'];
 function garantirUsuariosProger(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS usuarios_proger (id INT AUTO_INCREMENT PRIMARY KEY, usuario VARCHAR(255) NOT NULL UNIQUE, arquivado_em DATETIME NULL, criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
@@ -21,6 +22,23 @@ function garantirUsuariosProger(PDO $pdo): void {
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
+function garantirHistoricoProger(PDO $pdo): void {
+    $pdo->exec("CREATE TABLE IF NOT EXISTS proger_historico_usuario (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        usuario_id INT NOT NULL,
+        categoria VARCHAR(20) NOT NULL,
+        evento TEXT NOT NULL,
+        operador VARCHAR(255) NOT NULL,
+        registrado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_usuario_data (usuario_id, registrado_em, id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+}
+
+function registrarHistoricoProger(PDO $pdo, int $id, string $categoria, string $evento): void {
+    $q = $pdo->prepare('INSERT INTO proger_historico_usuario (usuario_id, categoria, evento, operador) VALUES (?, ?, ?, ?)');
+    $q->execute([$id, $categoria, $evento, usuarioLogado() ?? 'sistema']);
+}
+
 function nomeProger(mixed $valor): string {
     $nome = trim((string) $valor);
     if (!preg_match('/^[a-zA-Z0-9._-]{1,255}$/D', $nome)) throw new RuntimeException('Informe um nome de usuário válido, sem espaços (letras, números, ponto, hífen ou sublinhado).');
@@ -31,7 +49,9 @@ function selecionarProger(PDO $pdo): array {
         $nome = nomeProger($_POST['novo_servidor']);
         $q = $pdo->prepare('INSERT INTO usuarios_proger (usuario) VALUES (?)');
         $q->execute([$nome]);
-        return ['id' => (int) $pdo->lastInsertId(), 'usuario' => $nome];
+        $id = (int) $pdo->lastInsertId();
+        gerarChecklistProger($pdo, $id, 'Entrada');
+        return ['id' => $id, 'usuario' => $nome];
     }
     $id = inteiroPositivo($_POST['usuario_proger_id'] ?? null);
     $q = $pdo->prepare('SELECT id, usuario FROM usuarios_proger WHERE id = ? AND arquivado_em IS NULL FOR UPDATE');
@@ -63,6 +83,8 @@ function arquivarServidorDaMesa(PDO $pdo, array $mesa, string $saida): void {
     if ($q->fetchColumn()) throw new RuntimeException('Este servidor está vinculado a outras mesas. Use Excluir e arquivar em Usuários Proger para desocupar todas.');
     $q = $pdo->prepare('UPDATE usuarios_proger SET arquivado_em = ? WHERE id = ?');
     $q->execute([$saida, $usuarioId]);
+    gerarChecklistProger($pdo, $usuarioId, 'Desligamento');
+    registrarHistoricoProger($pdo, $usuarioId, 'Cadastro', 'Cadastro arquivado ao desocupar a mesa.');
 }
 
 function restaurarServidorNaMesa(PDO $pdo, array $usuario, int $mesaId): void {
@@ -79,7 +101,9 @@ function restaurarServidorNaMesa(PDO $pdo, array $usuario, int $mesaId): void {
     iniciarPeriodoMesa($pdo, $mesaId, 'ocupada', $usuario['usuario'], $agora, (int) $usuario['id']);
     $q = $pdo->prepare('UPDATE usuarios_proger SET arquivado_em = NULL WHERE id = ?');
     $q->execute([$usuario['id']]);
+    registrarHistoricoProger($pdo, (int) $usuario['id'], 'Cadastro', "Cadastro restaurado com retorno à mesa #{$mesaId}.");
     $q = $pdo->prepare('UPDATE mesas SET nome = ?, usuario_proger_id = ? WHERE id = ?');
     $q->execute([$usuario['usuario'], $usuario['id'], $mesaId]);
+    gerarChecklistProger($pdo, (int) $usuario['id'], 'Entrada');
     registrarLog($pdo, $mesaId, "Servidor {$usuario['usuario']} restaurado e retornou à mesa #{$mesaId}. Novo período de ocupação iniciado; históricos anteriores preservados.");
 }

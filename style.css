@@ -392,3 +392,17 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #94
     .proger-folders-page form.d-flex > .form-select { flex-basis:100%; width:100%; }
     .proger-folders-page .folder-catalog-row > form:first-child { flex-basis:100%; }
 }
+
+/* Lista de usuarios e catalogo de pastas da Proger */
+.proger-organizado summary { cursor: pointer; font-weight: 600; }
+.proger-organizado .proger-nome { font-weight: 600; overflow-wrap: anywhere; }
+.proger-organizado .proger-pasta { background: var(--bs-body-bg, #fff); }
+.proger-organizado.proger-users-page .btn { flex: 0 0 auto; width: auto; height: auto; white-space: normal; }
+.proger-organizado .proger-users-table { min-width: 0; }
+.proger-organizado .proger-users-table th:first-child { width: 55%; }
+.proger-organizado .proger-users-table td { overflow-wrap: anywhere; }
+.proger-organizado.proger-folders-page form.d-flex > .btn { flex-shrink: 1; white-space: normal; }
+@media (max-width: 576px) {
+    .proger-organizado .proger-users-table th:first-child { width: 45%; }
+    .proger-organizado .proger-row-actions .form-select { max-width: 100%; }
+}

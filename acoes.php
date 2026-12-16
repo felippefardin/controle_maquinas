@@ -103,6 +103,7 @@ if ($acao == 'criar_mesa') {
     
     $ip_mesa = ipOpcional($_POST['ip_mesa'] ?? '') ?: '0.0.0.0';
 
+    garantirChecklistsProger($pdo);
     $pdo->beginTransaction();
     try {
         $proger = selecionarProger($pdo);
@@ -129,6 +130,7 @@ if ($acao == 'editar_mesa') {
     $id = inteiroPositivo($_POST['id'] ?? null);
     $novo_nome = null;
 
+    garantirChecklistsProger($pdo);
     $pdo->beginTransaction();
     try {
         $anterior = buscarMesaAtiva($pdo, $id, true);
@@ -141,6 +143,9 @@ if ($acao == 'editar_mesa') {
         $stmt = $pdo->prepare("UPDATE mesas SET nome = ?, usuario_proger_id = ? WHERE id = ?");
         $stmt->execute([$novo_nome, $proger['id'], $id]);
         registrarLog($pdo, $id, "Mesa ocupada por {$novo_nome}. Período iniciado em " . date('d/m/Y H:i', strtotime($agora)) . '.');
+        if ((int) $anterior['usuario_proger_id'] !== (int) $proger['id'] && trim((string) ($_POST['novo_servidor'] ?? '')) === '') {
+            gerarChecklistProger($pdo, (int) $proger['id'], 'Mudança');
+        }
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -156,7 +161,9 @@ if ($acao == 'desocupar_mesa') {
     $id = inteiroPositivo($_POST['id'] ?? null);
     try {
         $saida = dataHoraInformada($_POST['data_saida'] ?? '', 'Data da saída');
-        $pdo->beginTransaction();
+        garantirHistoricoProger($pdo);
+    garantirChecklistsProger($pdo);
+    $pdo->beginTransaction();
         $mesa = buscarMesaAtiva($pdo, $id, true);
         if (strcasecmp(trim($mesa['nome']), 'Mesa vazia') === 0) {
             throw new RuntimeException('Esta mesa já está vazia.');
